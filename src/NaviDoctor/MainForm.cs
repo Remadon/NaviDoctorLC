@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using NaviDoctor.extensions;
+using NaviDoctor.gba;
 using NaviDoctor.models;
 
 namespace NaviDoctor
@@ -609,12 +610,16 @@ namespace NaviDoctor
             OpenFileDialog openFile = new OpenFileDialog();
             openFile.Title = "Open MMBN Save File...";
             openFile.InitialDirectory = @"C:\Program Files (x86)\Steam\userdata";
-            openFile.Filter = "Legacy Collection Save File|*save_0.bin|MMBN1 Save File|exe1_save_0.bin|MMBN2 Save File|exe2j_save_0.bin|All Files|*.*";
+            openFile.Filter = "Legacy Collection Save File|*save_0.bin|MMBN1 Save File|exe1_save_0.bin|MMBN2 Save File|exe2j_save_0.bin|GBA Save File|*.srm;*.sav|All Files|*.*";
             openFile.RestoreDirectory = true;
             if (openFile.ShowDialog() == DialogResult.OK)
             {
                 try
                 {
+                    if (TryOpenGbaSave(openFile.FileName))
+                    {
+                        return;
+                    }
                     _openFile = new SaveParse(openFile.FileName);
                     LoadFile(_openFile);
                 }
@@ -623,6 +628,29 @@ namespace NaviDoctor
                     MessageBox.Show($"An error occurred: {ex}");
                 }
             }
+        }
+
+        /// <summary>
+        /// Game Boy Advance saves are not Legacy Collection saves, so they take a separate path (see the gba folder):
+        /// the ones that can be edited open in their own window, the rest get a message saying where support stands.
+        /// Returns false for anything that is not a GBA save, which then goes on to the Legacy Collection loader.
+        /// </summary>
+        private bool TryOpenGbaSave(string path)
+        {
+            if (!GbaSaves.IsGbaSize(new FileInfo(path).Length))
+            {
+                return false;
+            }
+            GbaDetection detection = GbaSaves.Detect(File.ReadAllBytes(path));
+            if (detection.CanEdit)
+            {
+                new Bn4EditorForm(path, detection.Bn4).Show(this);
+            }
+            else
+            {
+                MessageBox.Show(detection.Message, "GBA save");
+            }
+            return true;
         }
 
         private void LoadFile(SaveParse saveParse)
