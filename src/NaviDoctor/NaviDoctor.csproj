@@ -88,6 +88,11 @@
       <DependentUpon>AboutUs.cs</DependentUpon>
     </Compile>
     <Compile Include="BattleChipData.cs" />
+    <Compile Include="gba\Bn4Data.cs" />
+    <Compile Include="gba\Bn4Data.Generated.cs" />
+    <Compile Include="gba\Bn4EditorForm.cs" />
+    <Compile Include="gba\Bn4Save.cs" />
+    <Compile Include="gba\GbaSaves.cs" />
     <Compile Include="customControls\StyleSelect.cs">
       <SubType>UserControl</SubType>
     </Compile>
