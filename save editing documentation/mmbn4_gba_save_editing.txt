@@ -1,0 +1,146 @@
+BN4 (Game Boy Advance) - Red Sun and Blue Moon save editing notes
+=================================================================
+
+This is the GBA game, not the Legacy Collection. The Legacy Collection wraps saves differently (Steam ID, its own checksum)
+and its BN4 has not been looked at here.
+
+How much each part is trusted
+-----------------------------
+Worked out on real "Mega Man Battle Network 4 - Blue Moon" (US) saves, and checked against that ROM (CRC32 3EB594F1):
+  - the envelope, checksum and all the pack / Library / SubChip / zenny / clear-time offsets below were compared with about
+    twenty saves the game itself wrote; saving them again without edits gives the identical file;
+  - the edits NaviDoctor makes (adding a chip, removing the ProtoMan/LaserMan SP chips with their times) produce exactly the
+    same bytes as separate scripts whose output the game accepted in an emulator;
+  - a save whose anti-tamper bytes were stale loaded but had a menu that would not open and scrambled chips in battle; fixing
+    those bytes cured it, which is why they are kept right;
+  - the second copies of zenny, BugFrags and karma, and both clear-time arrays, agreed in every one of those saves.
+Red Sun: the Red Sun ROM uses the same save constants the same number of times, the code around them matches, and the chip
+  table's codes and SP attack table are identical. No Red Sun SAVE has been opened, so Red Sun is expected to work, not known.
+Not checked: other regions, the Legacy Collection, event flags (the numbers given here are Blue Moon's).
+
+All offsets are bytes from the start of the 32 KiB save unless a line says "T+".
+
+===== 1. The file and the envelope =====
+
+The game's SRAM is 0x8000 bytes. Emulators write either that, or a 0x20000 byte file made of the same 0x8000 bytes followed by
+0xFF padding (some emulator cores do this; both sizes were seen). The padding is not part of the save and must be kept as it is.
+
+0x1554        XOR key (1 byte, chosen at random every time the game saves)
+0x1550        u16 "shift": the main block moves by this much on every save (seen: 0x08 up to 0x1E0, always a multiple of 4)
+Every byte from 0x0000 up to 0x73D1 is XORed with the key, EXCEPT the 4 bytes 0x1554-0x1557 (the key sits in clear there).
+Bytes from 0x73D2 on are stored as they are. ("Decrypted" below means with the XOR undone.)
+
+T = 0x2208 + shift. The ASCII string "ROCKMANEXE4 20031022" sits at T. Everything written T+x moves with the shift;
+offsets written as plain 0x.... (no T) either do not move or say "+ shift".
+Red Sun and Blue Moon carry the SAME string, so it cannot tell them apart.
+
+Checksum: u32 at T-0x20 (= 0x21E8 + shift), little endian, decrypted value.
+  checksum = (sum of every decrypted byte in 0x0000-0x73D1) - (the 4 checksum bytes themselves) + 0x22
+After editing: recompute, store it, then XOR everything with the same key again.
+
+Note on the key: the game picks a random key per save; a key of 0x55 turns 0xFF padding into 0xAA at 0x5555, which is the GBA
+flash "unlock" command and breaks saving in at least one emulator core (gpSP). It is a property of that emulator, not of the file.
+
+===== 2. Fixed (unshifted) areas =====
+
+0x0180   u32  mask for the second copy of zenny (section 4)
+0x1BA0   u32  mask for the karma check (section 4)
+0x1E94   u32  mask for the second copy of BugFrags (section 4)
+0x0240   0x190 bytes  source table for the item check bytes (section 4)
+0x03D0   0x100 bytes  source table for the Patch Card check bytes
+0x0670   0x200 bytes  source table for the Library check bytes
+0x19A0   0x200 bytes  source table for the shared Library check bytes
+0x1610   22 x u16     best Busting Level S time per omega Navi, in frames (60 per second). 0xFFFF = never S-ranked
+0x7230   22 x u16     second copy of the same array (the game keeps both the same)
+0x73A0   3 x 12 bytes the three tournament brackets
+0x73D0   u16          the pack's "newest" counter (counts down by one every time a chip is picked up)
+
+Clear-time array order (index: Navi):
+  0 Roll, 1 GutsMan, 2 WindMan, 3 SearchMan, 4 FireMan, 5 ThunderMan,
+  6 ProtoMan, 7 NumberMan, 8 MetalMan, 9 JunkMan, 10 AquaMan, 11 WoodMan, 12 TopMan,
+  13 ShadeMan, 14 BurnMan, 15 ColdMan, 16 SparkMan, 17 LaserMan, 18 KendoMan, 19 VideoMan, 20-21 Bass
+The game only writes a time on a Busting Level S win that is faster than the saved one (ROM 0x08021EBC in Blue Moon).
+
+===== 3. The main block (offsets from T) =====
+
+T-0x64    u32   zenny
+T-0x60    u32   BugFrags
+T+0x040   event flags, bit array. Flag n is byte T+0x40+n/8, bit (7 - n%8) (most significant bit first).
+          The meaning of a flag number is per game: the ones listed here are Blue Moon's.
+          29 Proto Double Soul, 30 Number, 31 Metal, 32 Junk, 33 Aqua, 34 Wood;
+          73-84 are the Net rematch switches (ProtoMan 73, NumberMan 74, MetalMan 75, JunkMan 76, AquaMan 77,
+          WoodMan 78, TopMan 79, SparkMan 80, BurnMan 81, VideoMan 82, ColdMan 83, KendoMan 84)
+T+0x318   Library, 40 bytes: 1 bit per chip id, id 0 = top bit of the first byte (ids 0-319)
+T+0x340   Library, Program Advance bits, 4 bytes (32 flags, same bit order)
+T+0x358   shared Library (44 bytes) and T+0x380 its PA bits (4 bytes), same layout
+T+0x424   the three folders: 3 x 30 x u16. Chip id = value & 0x1FF, code = value >> 9
+T+0x4DC   the pack: 12 bytes per chip id (ids 0-319)
+            bytes 0-3   quantity for each of the chip's (up to) 4 code slots, 0-99
+            bytes 4-11  four u16 "newest" stamps, one per slot (taken from the counter at 0x73D0)
+          The code a slot stands for is the slot's position in the chip's code list: ROM chip table at 0x080197EC (Blue Moon),
+          44 bytes per chip, bytes 0-3 are the codes: A=0 ... Z=25, *=26, 0xFF = unused. Chip ids run 1-312.
+T+0x13E0  key items, 0xA0 bytes (one count each)
+T+0x1480  6 bytes: HPMemory, ExpMemory, RegUP+1, RegUP+2, RegUP+3, SubMemory
+T+0x1490  6 bytes, SubChip quantities: MiniEnrg, FullEnrg, SneakRun, Untrap, LocEnemy, Unlocker
+T+0x14A0  Navi Customizer program inventory, 0xBC bytes: 4 bytes per program (one per colour variant), 47 programs
+T+0x2454  0x800 bytes, two bytes per Mystery Data: its position, and a counter (which item in its list it gives next)
+
+===== 4. The anti-tamper bytes =====
+
+The game keeps a verification byte for each Library entry, key item and so on, and a second copy of some numbers. On load it
+rejects what does not add up. Changing a quantity or a Library bit without updating the matching bytes is what makes a save
+fail, or makes the Library and pack disagree.
+
+Library: 0x200 bytes at (0x58FC + shift). Entry i covers chip id i for i < 320, and Program Advance (i - 320) for 320-351.
+  has it:      byte MUST be source[i] XOR 0x47        where source = the 0x200 bytes at 0x0670
+  never had:   byte is 255 - source[i]
+  The game's own saves also contain entries that say "had it" for things that are gone again (about 10-15 of them in the saves
+  checked, e.g. chip ids 187-194). So only one direction is a rule: a set Library bit (or a held quantity) with the wrong byte
+  is never present in a save the game wrote, and saves that had it were rejected.
+Key items / upgrades / SubChips / programs: 0x190 bytes at (0x5768 + shift), source at 0x0240
+  quantity above 0:  byte = source[i] XOR 0x71          quantity 0 and never had it: 255 - source[i]
+  index 0-159 = key items (T+0x13E0), 160-165 = upgrades (T+0x1480), 176-181 = SubChips (T+0x1490), 192-379 = programs (T+0x14A0)
+Shared Library: 0x200 bytes at (0x5B00 + shift), source at 0x19A0
+  byte = source[i] XOR 0x8E when the shared flag is set (chip bits at T+0x358, PA bits at T+0x380), otherwise 255 - source[i]
+Patch Cards: 0x100 bytes at (0x5D14 + shift), source table at 0x03D0. In every save checked no card had been collected, so every byte
+  was 255 - source[i]; the "collected" value was not seen and is not mapped here.
+Second copies of numbers:
+  zenny:     u32 at (0x5D04 + shift) = zenny XOR u32 at 0x0180
+  BugFrags:  u32 at (0x5D0C + shift) = BugFrags XOR u32 at 0x1E94
+  karma:     u32 at (0x5E18 + shift) = (u16 at 0x4E60 + shift + 54) XOR u32 at 0x1BA0       (read only here; NaviDoctor does not edit karma)
+
+To add a chip to the pack the way the game does: quantity +1 in the chip's code slot, that slot's stamp = the counter at 0x73D0,
+counter -= 1 (this happens on every pickup, not only the first), set the chip's Library bit, set its Library check byte.
+To remove a chip completely: zero its 12 pack bytes, clear the Library bit, set the Library check byte to 255 - source[i].
+Nothing else changes except the checksum.
+
+===== 5. Busting Level and time (US ROM) =====
+
+Clock: the battle timer counts frames. ROM 0x08000BBC turns it into BCD hours/minutes/seconds/hundredths, where the
+leftover frames (0-59) become hundredths by x1.6667 (x0x1AAAA >> 16, rounded down: 39 frames = 0.64 s).
+Busting Level function: 0x080081BC. Its Navi time limits in the ROM are 30.00, 40.00 and 50.00 s; the level is capped at 11 (= S).
+Only level 11 (S) writes a clear time. (Community tables list the points per time band; they were not re-derived here.)
+
+===== 6. SP Navi chips (US ROM) =====
+
+An SP chip's attack field in the chip data is not a damage number. Values 1001-1020 mean "look up clear-time record (value - 1001)".
+Chip ids of the SP chips: RollSP 222, GutsMnSP 225, WindMnSP 228 ... (every third id from 222 to 279; the record index follows the
+order in section 2). Resolver: ROM 0x0801969C reads the 16-bit time, converts it with 0x08000BBC and compares it with ten limits
+stored at 0x080196E0 (BCD seconds: 10.00, 12.00 ... 28.00), "less than or equal". The attack is then read from a table at ROM 0x08018B48:
+11 u16 per record (22 bytes): one per limit and a last one for anything slower than 28.00 s.
+Full power needs 10.00 s or faster (600 frames or fewer).
+Per hit for chips that hit more than once. Examples (fastest / slowest):
+  FireMan 250/150, MetalMan 300/200, WoodMan 250/150, ProtoMan 240/140, ShadeMan 240/140, ColdMan 230/130,
+  LaserMan 220/120, JunkMan 200/100, SparkMan 200/100, AquaMan 180/80, KendoMan 130/80, BurnMan 120/70,
+  NumberMan 90/40, TopMan 80/30, VideoMan 80/30
+
+===== 7. Red Sun and Blue Moon =====
+
+One layout for both (see "How much each part is trusted"). What differs between the games:
+  - The chip table's byte 22 marks the Navi chips of the OTHER game. Blue Moon has 1 for ids 221-238 (Roll, Guts, Wind, Search, Fire,
+    Thunder and their SP and DS versions) and 0 for 239-256 (Proto, Number, Metal, Junk, Aqua, Wood ...); Red Sun is the reverse.
+    Duo (id 311) has data only in Blue Moon. In a real Blue Moon save the Library held 239-256 and Duo and none of 221-238.
+    NaviDoctor uses that to guess the game from a save (Bn4Save.GuessVersion); an empty save can't be told.
+  - Chip names are the same except id 218 (Z-Saber in Blue Moon, "Z Saver" in Red Sun's text) and id 311 (Duo, Blue Moon only).
+  - Event flag numbers mean different things.
+Chip codes and SP attack values are identical in both ROMs.

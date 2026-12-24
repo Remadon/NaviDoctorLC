@@ -15,6 +15,15 @@ Mega Man Battle Network Legacy Collection save editor
 ![BN5 Supported](https://img.shields.io/badge/Battle_Network_5-✕-red?style=plastic&logo=steam)
 ![BN6 Supported](https://img.shields.io/badge/Battle_Network_6-✕-red?style=plastic&logo=steam)
 
+### Game Boy Advance saves (experimental)
+Saves from the original Game Boy Advance games (`.srm` / `.sav` files from an emulator or a cartridge dumper) are opened through the same **Load** menu. Pick the "GBA Save File" filter.
+
+- **Battle Network 4 (Red Sun / Blue Moon)** can be edited: zenny, BugFrags, SubChips, the chip pack, the Library and the SP Navi chip clear times, and the folders can be viewed. Blue Moon is checked against real saves; Red Sun uses the same layout but has not been tried on a real save yet.
+- Battle Network 1 saves are recognised, but cannot be edited yet.
+- Battle Network 2, 3, 5 and 6 are planned. Games that came in two versions (3, 4, 5 and 6) are meant to support both. Where each stands, and what "done" means, is in [docs/gba/ROADMAP.md](docs/gba/ROADMAP.md).
+
+Close the game or emulator before saving; NaviDoctor keeps a time-stamped `.bak` copy of the file it overwrites.
+
 Features:
 
 - Edit MegaMan.EXE's HP and stats
@@ -54,4 +63,4 @@ Future features and additions:
 
 Special thanks to MegaRockEXE, Prof. 9, Weenie, luckytyphlosion, GreigaMaster, GhostlyMire, and the rest of the TREZ community for your support!
 
-**NOTICE: NaviDoctor LC does not enable the downloading or transfer of Switch version saves to PC nor is it a function I intend to pursue. Since the Switch version uses a different file naming scheme, you will have to load the file using the "All Files" option and manually navigate to the file's location. NaviDoctor LC will then automatically detect and load the file for any game it currently supports, as long as it is the Legacy Collection version. NaviDoctor LC cannot properly detect or load GBA version save files. NaviDoctor LC has not been tested with the PS4 version of the Legacy Collection.*
+**NOTICE: NaviDoctor LC does not enable the downloading or transfer of Switch version saves to PC nor is it a function I intend to pursue. Since the Switch version uses a different file naming scheme, you will have to load the file using the "All Files" option and manually navigate to the file's location. NaviDoctor LC will then automatically detect and load the file for any game it currently supports, as long as it is the Legacy Collection version. NaviDoctor LC can open Game Boy Advance saves only for the games listed under "Game Boy Advance saves" above. NaviDoctor LC has not been tested with the PS4 version of the Legacy Collection.*
